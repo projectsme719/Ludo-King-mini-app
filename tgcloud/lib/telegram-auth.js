@@ -215,7 +215,7 @@ export async function verifyTelegramInitData(initData, botTokenOrOptions, maxAge
     };
   }
 
-  if (maxAge > 0 && nowSec - authDate > maxAge) {
+  if (maxAge >= 0 && nowSec - authDate > maxAge) {
     return {
       ok: false,
       valid: false,
