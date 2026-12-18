@@ -1,40 +1,13 @@
 import { createInitialTokens, rollServerDice, applyMove, getLegalMoves } from '../lib/ludo-engine.js';
 import { createPlayerSession, onPlayerReconnect } from '../lib/reconnection.js';
-import { verifyTelegramInitData, extractInitDataFromRequest } from '../lib/telegram-auth.js';
 import { chargeEntryFee, settleMatch } from '../lib/economy.js';
+import { authenticateRequest } from '../lib/runtime-config.js';
 
 function json(status, body) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8' },
   });
-}
-
-async function authenticateRequest(ctx, req, body) {
-  const initData = extractInitDataFromRequest(req) || body?.initData;
-  const botToken = ctx.env?.TELEGRAM_BOT_TOKEN;
-
-  // Allow explicit dev bypass only when DEV_SKIP_AUTH=true is configured
-  if (ctx.env?.DEV_SKIP_AUTH === 'true' && !initData) {
-    const devUserId = Number(body?.userId);
-    if (!Number.isFinite(devUserId) || devUserId <= 0) {
-      return { ok: false, response: json(401, { error: 'UNAUTHORIZED' }) };
-    }
-    return {
-      ok: true,
-      user: { id: devUserId, first_name: body?.firstName || 'Player' },
-    };
-  }
-
-  const verified = verifyTelegramInitData(initData, botToken);
-  if (!verified.ok) {
-    return { ok: false, response: json(401, { error: verified.error }) };
-  }
-  if (!verified.user?.id) {
-    return { ok: false, response: json(401, { error: 'MISSING_TELEGRAM_USER' }) };
-  }
-
-  return { ok: true, user: verified.user };
 }
 
 async function ensureUserRecord(ctx, tgUser) {

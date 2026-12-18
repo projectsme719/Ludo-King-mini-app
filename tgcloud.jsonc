@@ -1,6 +1,10 @@
 {
   "name": "ludo-king-mini-app",
   "runtime": "telegram-serverless",
+  "env": {
+    "MINI_APP_URL": "https://app.tgcloud.ai/",
+    "DEV_SKIP_AUTH": "false"
+  },
   "schedules": [
     {
       "name": "turn-watchdog",
