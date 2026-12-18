@@ -20,7 +20,7 @@ function buildInitData(entries, botToken = BOT_TOKEN) {
   return params.toString();
 }
 
-test('verifyTelegramInitData accepts valid HMAC-SHA256 initData and parses user', () => {
+test('verifyTelegramInitData accepts valid HMAC-SHA256 initData and parses user', async () => {
   const nowSeconds = 1_700_000_000;
   const user = { id: 987654321, first_name: 'Ali', username: 'ali_tg' };
   const initData = buildInitData({
@@ -30,7 +30,7 @@ test('verifyTelegramInitData accepts valid HMAC-SHA256 initData and parses user'
     user: JSON.stringify(user),
   });
 
-  const res = verifyTelegramInitData(initData, BOT_TOKEN, { nowSeconds, maxAgeSeconds: 3600 });
+  const res = await verifyTelegramInitData(initData, BOT_TOKEN, { nowSeconds, maxAgeSeconds: 3600 });
   assert.equal(res.ok, true);
   assert.equal(res.authDate, nowSeconds - 60);
   assert.equal(res.queryId, 'AAHdF6IQAAAAAN0XkAA');
@@ -38,7 +38,7 @@ test('verifyTelegramInitData accepts valid HMAC-SHA256 initData and parses user'
   assert.deepEqual(res.user, user);
 });
 
-test('verifyTelegramInitData rejects tampered hash, wrong bot token, or expired auth_date', () => {
+test('verifyTelegramInitData rejects tampered hash, wrong bot token, or expired auth_date', async () => {
   const nowSeconds = 1_700_000_000;
   const valid = buildInitData({
     auth_date: nowSeconds - 10,
@@ -46,11 +46,11 @@ test('verifyTelegramInitData rejects tampered hash, wrong bot token, or expired 
   });
 
   // Wrong token
-  assert.equal(verifyTelegramInitData(valid, 'wrong:token', { nowSeconds }).error, 'INVALID_HASH');
+  assert.equal((await verifyTelegramInitData(valid, 'wrong:token', { nowSeconds })).error, 'INVALID_HASH');
 
   // Tampered hash
   const tampered = valid.replace(/hash=[0-9a-f]+/, 'hash=' + '0'.repeat(64));
-  assert.equal(verifyTelegramInitData(tampered, BOT_TOKEN, { nowSeconds }).error, 'INVALID_HASH');
+  assert.equal((await verifyTelegramInitData(tampered, BOT_TOKEN, { nowSeconds })).error, 'INVALID_HASH');
 
   // Expired auth_date
   const expired = buildInitData({
@@ -58,22 +58,22 @@ test('verifyTelegramInitData rejects tampered hash, wrong bot token, or expired 
     user: JSON.stringify({ id: 1, first_name: 'Test' }),
   });
   assert.equal(
-    verifyTelegramInitData(expired, BOT_TOKEN, { nowSeconds, maxAgeSeconds: 60 }).error,
+    (await verifyTelegramInitData(expired, BOT_TOKEN, { nowSeconds, maxAgeSeconds: 60 })).error,
     'INIT_DATA_EXPIRED'
   );
 });
 
-test('verifyTelegramInitData rejects missing inputs, malformed auth_date, and bad user JSON', () => {
-  assert.equal(verifyTelegramInitData('', BOT_TOKEN).error, 'MISSING_INIT_DATA');
-  assert.equal(verifyTelegramInitData('auth_date=123&hash=aa', '').error, 'MISSING_BOT_TOKEN');
-  assert.equal(verifyTelegramInitData('auth_date=123', BOT_TOKEN).error, 'MISSING_HASH');
+test('verifyTelegramInitData rejects missing inputs, malformed auth_date, and bad user JSON', async () => {
+  assert.equal((await verifyTelegramInitData('', BOT_TOKEN)).error, 'MISSING_INIT_DATA');
+  assert.equal((await verifyTelegramInitData('auth_date=123&hash=aa', '')).error, 'MISSING_BOT_TOKEN');
+  assert.equal((await verifyTelegramInitData('auth_date=123', BOT_TOKEN)).error, 'MISSING_HASH');
 
   const badDate = buildInitData({ auth_date: 'not-a-number', hash: undefined });
-  assert.equal(verifyTelegramInitData(badDate, BOT_TOKEN).error, 'INVALID_AUTH_DATE');
+  assert.equal((await verifyTelegramInitData(badDate, BOT_TOKEN)).error, 'INVALID_AUTH_DATE');
 
   const badUser = buildInitData({ auth_date: 1700000000, user: '{bad-json' });
   assert.equal(
-    verifyTelegramInitData(badUser, BOT_TOKEN, { nowSeconds: 1700000010 }).error,
+    (await verifyTelegramInitData(badUser, BOT_TOKEN, { nowSeconds: 1700000010 })).error,
     'INVALID_USER_JSON'
   );
 });

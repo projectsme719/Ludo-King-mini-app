@@ -34,7 +34,7 @@ export async function authenticateRequest(ctx, req, body) {
     return { ok: false, response: json(503, { error: 'BOT_TOKEN_NOT_CONFIGURED' }) };
   }
 
-  const verified = verifyTelegramInitData(initData, botToken);
+  const verified = await verifyTelegramInitData(initData, botToken);
   if (!verified.ok) {
     return { ok: false, response: json(401, { error: verified.error }) };
   }

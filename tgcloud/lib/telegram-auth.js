@@ -117,12 +117,14 @@ export async function verifyTelegramInitData(initData, botTokenOrOptions, maxAge
 
   if (botTokenOrOptions && typeof botTokenOrOptions === 'object') {
     botToken = botTokenOrOptions.botToken ?? botTokenOrOptions.token ?? '';
-    if (typeof botTokenOrOptions.maxAgeSec === 'number') {
-      maxAge = botTokenOrOptions.maxAgeSec;
-    } else if (typeof botTokenOrOptions.maxAgeSeconds === 'number') {
+    if (typeof botTokenOrOptions.maxAgeSeconds === 'number') {
       maxAge = botTokenOrOptions.maxAgeSeconds;
+    } else if (typeof botTokenOrOptions.maxAgeSec === 'number') {
+      maxAge = botTokenOrOptions.maxAgeSec;
     }
-    if (typeof botTokenOrOptions.nowSec === 'number') {
+    if (typeof botTokenOrOptions.nowSeconds === 'number') {
+      nowSec = botTokenOrOptions.nowSeconds;
+    } else if (typeof botTokenOrOptions.nowSec === 'number') {
       nowSec = botTokenOrOptions.nowSec;
     } else if (typeof botTokenOrOptions.nowMs === 'number') {
       nowSec = Math.floor(botTokenOrOptions.nowMs / 1000);
@@ -132,26 +134,56 @@ export async function verifyTelegramInitData(initData, botTokenOrOptions, maxAge
   }
 
   if (!initData || typeof initData !== 'string' || !initData.trim()) {
-    return { ok: false, valid: false, code: 'MISSING_INIT_DATA', reason: 'missing_init_data' };
+    return {
+      ok: false,
+      valid: false,
+      code: 'MISSING_INIT_DATA',
+      error: 'MISSING_INIT_DATA',
+      reason: 'missing_init_data',
+    };
   }
   if (!botToken || typeof botToken !== 'string' || !botToken.trim()) {
-    return { ok: false, valid: false, code: 'MISSING_BOT_TOKEN', reason: 'missing_bot_token' };
+    return {
+      ok: false,
+      valid: false,
+      code: 'MISSING_BOT_TOKEN',
+      error: 'MISSING_BOT_TOKEN',
+      reason: 'missing_bot_token',
+    };
   }
 
   const params = new URLSearchParams(initData);
   const hash = params.get('hash');
   if (!hash) {
-    return { ok: false, valid: false, code: 'MISSING_HASH', reason: 'missing_hash' };
+    return {
+      ok: false,
+      valid: false,
+      code: 'MISSING_HASH',
+      error: 'MISSING_HASH',
+      reason: 'missing_hash',
+    };
   }
 
   const rawAuthDate = params.get('auth_date');
   if (rawAuthDate === null || !/^\d+$/.test(rawAuthDate)) {
-    return { ok: false, valid: false, code: 'INVALID_AUTH_DATE', reason: 'invalid_auth_date' };
+    return {
+      ok: false,
+      valid: false,
+      code: 'INVALID_AUTH_DATE',
+      error: 'INVALID_AUTH_DATE',
+      reason: 'invalid_auth_date',
+    };
   }
   const authDate = Number(rawAuthDate);
 
   if (maxAge > 0 && nowSec - authDate > maxAge) {
-    return { ok: false, valid: false, code: 'EXPIRED_AUTH_DATE', reason: 'expired' };
+    return {
+      ok: false,
+      valid: false,
+      code: 'INIT_DATA_EXPIRED',
+      error: 'INIT_DATA_EXPIRED',
+      reason: 'expired',
+    };
   }
 
   let user = null;
@@ -160,7 +192,13 @@ export async function verifyTelegramInitData(initData, botTokenOrOptions, maxAge
     try {
       user = JSON.parse(userRaw);
     } catch {
-      return { ok: false, valid: false, code: 'INVALID_USER_JSON', reason: 'invalid_user_json' };
+      return {
+        ok: false,
+        valid: false,
+        code: 'INVALID_USER_JSON',
+        error: 'INVALID_USER_JSON',
+        reason: 'invalid_user_json',
+      };
     }
   }
 
@@ -178,15 +216,25 @@ export async function verifyTelegramInitData(initData, botTokenOrOptions, maxAge
   const actualSig = hexToBytes(hash);
 
   if (!actualSig || !timingSafeEqualBytes(expectedSig, actualSig)) {
-    return { ok: false, valid: false, code: 'INVALID_HASH', reason: 'invalid_hash' };
+    return {
+      ok: false,
+      valid: false,
+      code: 'INVALID_HASH',
+      error: 'INVALID_HASH',
+      reason: 'invalid_hash',
+    };
   }
+
+  const data = Object.fromEntries(params.entries());
 
   return {
     ok: true,
     valid: true,
     user,
     authDate,
+    queryId: data.query_id ?? null,
+    startParam: data.start_param ?? null,
     rawHash: bytesToHex(expectedSig),
-    data: Object.fromEntries(params.entries()),
+    data,
   };
 }
