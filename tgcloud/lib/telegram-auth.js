@@ -65,7 +65,7 @@ export function parseInitData(initData) {
 }
 
 export function extractInitDataFromRequest(reqOrHeaders = {}) {
-  if (!reqOrHeaders || typeof reqOrHeaders !== 'object') return '';
+  if (!reqOrHeaders || typeof reqOrHeaders !== 'object') return null;
 
   const headers =
     reqOrHeaders.headers && typeof reqOrHeaders.headers === 'object'
@@ -89,43 +89,61 @@ export function extractInitDataFromRequest(reqOrHeaders = {}) {
     getHeader('x-telegram-init-data') ||
     getHeader('x-init-data') ||
     (typeof reqOrHeaders.initData === 'string' ? reqOrHeaders.initData : '');
-  if (direct) return direct.trim();
+  if (direct && direct.trim()) return direct.trim();
 
   const authHeader = getHeader('authorization');
   if (authHeader) {
     const match = authHeader.match(/^(?:tma|initdata|bearer)\s+(.+)$/i);
-    if (match) return match[1].trim();
+    if (match && match[1].trim()) return match[1].trim();
   }
 
   if (typeof reqOrHeaders.url === 'string') {
     try {
       const url = new URL(reqOrHeaders.url, 'http://localhost');
       const fromQuery = url.searchParams.get('initData') || url.searchParams.get('tgWebAppData');
-      if (fromQuery) return fromQuery.trim();
+      if (fromQuery && fromQuery.trim()) return fromQuery.trim();
     } catch {
       // Ignore malformed URL
     }
   }
 
-  return '';
+  return null;
 }
 
 export async function verifyTelegramInitData(initData, botToken, maxAgeSec = 86400) {
-  if (!initData || !botToken) {
-    return { valid: false, reason: 'missing_input' };
+  if (!initData || typeof initData !== 'string' || !initData.trim()) {
+    return { ok: false, valid: false, code: 'MISSING_INIT_DATA', reason: 'missing_init_data' };
+  }
+  if (!botToken || typeof botToken !== 'string' || !botToken.trim()) {
+    return { ok: false, valid: false, code: 'MISSING_BOT_TOKEN', reason: 'missing_bot_token' };
   }
 
   const params = new URLSearchParams(initData);
   const hash = params.get('hash');
   if (!hash) {
-    return { valid: false, reason: 'missing_hash' };
+    return { ok: false, valid: false, code: 'MISSING_HASH', reason: 'missing_hash' };
   }
 
-  const authDate = Number(params.get('auth_date') || 0);
-  if (maxAgeSec > 0 && authDate > 0) {
+  const rawAuthDate = params.get('auth_date');
+  if (rawAuthDate === null || !/^\d+$/.test(rawAuthDate)) {
+    return { ok: false, valid: false, code: 'INVALID_AUTH_DATE', reason: 'invalid_auth_date' };
+  }
+  const authDate = Number(rawAuthDate);
+
+  if (maxAgeSec > 0) {
     const nowSec = Math.floor(Date.now() / 1000);
     if (nowSec - authDate > maxAgeSec) {
-      return { valid: false, reason: 'expired' };
+      return { ok: false, valid: false, code: 'EXPIRED_AUTH_DATE', reason: 'expired' };
+    }
+  }
+
+  let user = null;
+  const userRaw = params.get('user');
+  if (userRaw !== null) {
+    try {
+      user = JSON.parse(userRaw);
+    } catch {
+      return { ok: false, valid: false, code: 'INVALID_USER_JSON', reason: 'invalid_user_json' };
     }
   }
 
@@ -143,20 +161,11 @@ export async function verifyTelegramInitData(initData, botToken, maxAgeSec = 864
   const actualSig = hexToBytes(hash);
 
   if (!actualSig || !timingSafeEqualBytes(expectedSig, actualSig)) {
-    return { valid: false, reason: 'invalid_hash' };
-  }
-
-  let user = null;
-  const userRaw = params.get('user');
-  if (userRaw) {
-    try {
-      user = JSON.parse(userRaw);
-    } catch {
-      user = null;
-    }
+    return { ok: false, valid: false, code: 'INVALID_HASH', reason: 'invalid_hash' };
   }
 
   return {
+    ok: true,
     valid: true,
     user,
     authDate,
