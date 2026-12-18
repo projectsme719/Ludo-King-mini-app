@@ -24,7 +24,7 @@ jobs:
       - name: Run unit and integration tests
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          MINI_APP_URL: ${{ secrets.MINI_APP_URL }}
+          MINI_APP_URL: ${{ vars.MINI_APP_URL }}
         run: npm test
 
   deploy:
@@ -40,15 +40,17 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Deploy to Telegram Serverless (tgcloud)
+      - name: Diagnose tgcloud CLI
         env:
           TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          MINI_APP_URL: ${{ secrets.MINI_APP_URL }}
+          MINI_APP_URL: ${{ vars.MINI_APP_URL }}
         run: |
           if [ -z "$TGCLOUD_TOKEN" ]; then
-            echo "TGCLOUD_TOKEN secret is not set; skipping deploy."
+            echo "TGCLOUD_TOKEN secret is not set; skipping."
             exit 0
           fi
-          npx --yes tgcloud@latest push --token "$TGCLOUD_TOKEN"
-          npx --yes tgcloud@latest migrate --token "$TGCLOUD_TOKEN"
+          npx --yes tgcloud@latest --help || true
+          npx --yes tgcloud@latest deploy --help || true
+          npx --yes tgcloud@latest sync --help || true
+          npx --yes tgcloud@latest upload --help || true
