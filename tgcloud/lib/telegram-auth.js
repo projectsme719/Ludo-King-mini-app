@@ -1,88 +1,120 @@
-import crypto from 'node:crypto';
+const textEncoder = new TextEncoder();
 
-const DEFAULT_MAX_AGE_SECONDS = 86400; // 24 hours
-
-function timingSafeHexEqual(aHex, bHex) {
-  if (typeof aHex !== 'string' || typeof bHex !== 'string') return false;
-  if (aHex.length !== bHex.length || aHex.length % 2 !== 0) return false;
-  const a = Buffer.from(aHex, 'hex');
-  const b = Buffer.from(bHex, 'hex');
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+function getSubtle() {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) {
+    throw new Error('Web Crypto subtle API is unavailable in this runtime.');
+  }
+  return subtle;
 }
 
-/**
- * Validates Telegram Mini App initData string using HMAC-SHA256 per Telegram Bot API spec:
- * secret_key = HMAC_SHA256("WebAppData", bot_token)
- * data_check_string = sorted key=value pairs (excluding hash), joined by '\n'
- * expected_hash = HMAC_SHA256(secret_key, data_check_string)
- */
-export function verifyTelegramInitData(initData, botToken, options = {}) {
-  if (!initData || typeof initData !== 'string') {
-    return { ok: false, error: 'MISSING_INIT_DATA' };
-  }
-  if (!botToken || typeof botToken !== 'string') {
-    return { ok: false, error: 'MISSING_BOT_TOKEN' };
-  }
+function bytesToHex(bytes) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
-  const maxAgeSeconds = options.maxAgeSeconds ?? DEFAULT_MAX_AGE_SECONDS;
-  const nowSeconds = options.nowSeconds ?? Math.floor(Date.now() / 1000);
+function hexToBytes(hex) {
+  if (typeof hex !== 'string' || hex.length % 2 !== 0) {
+    return null;
+  }
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i += 1) {
+    const byte = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    if (Number.isNaN(byte)) return null;
+    out[i] = byte;
+  }
+  return out;
+}
+
+function timingSafeEqualBytes(a, b) {
+  if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array)) return false;
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+async function hmacSha256Raw(keyBytes, dataBytes) {
+  const subtle = getSubtle();
+  const key = await subtle.importKey(
+    'raw',
+    keyBytes,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await subtle.sign('HMAC', key, dataBytes);
+  return new Uint8Array(sig);
+}
+
+export async function createSecretKey(botToken) {
+  const keyBytes = textEncoder.encode('WebAppData');
+  const tokenBytes = textEncoder.encode(botToken);
+  return hmacSha256Raw(keyBytes, tokenBytes);
+}
+
+export function parseInitData(initData) {
+  if (!initData || typeof initData !== 'string') return {};
+  const params = new URLSearchParams(initData);
+  const parsed = {};
+  for (const [key, value] of params.entries()) {
+    parsed[key] = value;
+  }
+  return parsed;
+}
+
+export async function verifyTelegramInitData(initData, botToken, maxAgeSec = 86400) {
+  if (!initData || !botToken) {
+    return { valid: false, reason: 'missing_input' };
+  }
 
   const params = new URLSearchParams(initData);
   const hash = params.get('hash');
   if (!hash) {
-    return { ok: false, error: 'MISSING_HASH' };
+    return { valid: false, reason: 'missing_hash' };
   }
 
-  const authDateRaw = params.get('auth_date');
-  const authDate = authDateRaw ? Number(authDateRaw) : NaN;
-  if (!Number.isFinite(authDate)) {
-    return { ok: false, error: 'INVALID_AUTH_DATE' };
-  }
-  if (maxAgeSeconds > 0 && nowSeconds - authDate > maxAgeSeconds) {
-    return { ok: false, error: 'INIT_DATA_EXPIRED' };
+  const authDate = Number(params.get('auth_date') || 0);
+  if (maxAgeSec > 0 && authDate > 0) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (nowSec - authDate > maxAgeSec) {
+      return { valid: false, reason: 'expired' };
+    }
   }
 
   const pairs = [];
   for (const [key, value] of params.entries()) {
-    if (key === 'hash' || key === 'signature') continue;
-    pairs.push(`${key}=${value}`);
+    if (key !== 'hash') {
+      pairs.push(`${key}=${value}`);
+    }
   }
   pairs.sort();
   const dataCheckString = pairs.join('\n');
 
-  const secretKey = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
-  const expectedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
+  const secretKey = await createSecretKey(botToken);
+  const expectedSig = await hmacSha256Raw(secretKey, textEncoder.encode(dataCheckString));
+  const actualSig = hexToBytes(hash);
 
-  if (!timingSafeHexEqual(expectedHash, hash.toLowerCase())) {
-    return { ok: false, error: 'INVALID_HASH' };
+  if (!actualSig || !timingSafeEqualBytes(expectedSig, actualSig)) {
+    return { valid: false, reason: 'invalid_hash' };
   }
 
   let user = null;
-  const rawUser = params.get('user');
-  if (rawUser) {
+  const userRaw = params.get('user');
+  if (userRaw) {
     try {
-      user = JSON.parse(rawUser);
+      user = JSON.parse(userRaw);
     } catch {
-      return { ok: false, error: 'INVALID_USER_JSON' };
+      user = null;
     }
   }
 
   return {
-    ok: true,
-    authDate,
-    queryId: params.get('query_id') || null,
-    startParam: params.get('start_param') || null,
+    valid: true,
     user,
+    authDate,
+    rawHash: bytesToHex(expectedSig),
+    data: Object.fromEntries(params.entries()),
   };
-}
-
-export function extractInitDataFromRequest(req) {
-  const headerInitData = req.headers.get('x-telegram-init-data');
-  if (headerInitData) return headerInitData;
-  const authHeader = req.headers.get('authorization') || '';
-  if (authHeader.startsWith('tma ')) {
-    return authHeader.slice(4).trim();
-  }
-  return null;
 }
