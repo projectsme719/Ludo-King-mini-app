@@ -176,16 +176,6 @@ export async function verifyTelegramInitData(initData, botTokenOrOptions, maxAge
   }
   const authDate = Number(rawAuthDate);
 
-  if (maxAge > 0 && nowSec - authDate > maxAge) {
-    return {
-      ok: false,
-      valid: false,
-      code: 'INIT_DATA_EXPIRED',
-      error: 'INIT_DATA_EXPIRED',
-      reason: 'expired',
-    };
-  }
-
   let user = null;
   const userRaw = params.get('user');
   if (userRaw !== null) {
@@ -222,6 +212,16 @@ export async function verifyTelegramInitData(initData, botTokenOrOptions, maxAge
       code: 'INVALID_HASH',
       error: 'INVALID_HASH',
       reason: 'invalid_hash',
+    };
+  }
+
+  if (maxAge > 0 && nowSec - authDate > maxAge) {
+    return {
+      ok: false,
+      valid: false,
+      code: 'INIT_DATA_EXPIRED',
+      error: 'INIT_DATA_EXPIRED',
+      reason: 'expired',
     };
   }
 
