@@ -110,7 +110,27 @@ export function extractInitDataFromRequest(reqOrHeaders = {}) {
   return null;
 }
 
-export async function verifyTelegramInitData(initData, botToken, maxAgeSec = 86400) {
+export async function verifyTelegramInitData(initData, botTokenOrOptions, maxAgeSec = 86400) {
+  let botToken = '';
+  let maxAge = maxAgeSec;
+  let nowSec = Math.floor(Date.now() / 1000);
+
+  if (botTokenOrOptions && typeof botTokenOrOptions === 'object') {
+    botToken = botTokenOrOptions.botToken ?? botTokenOrOptions.token ?? '';
+    if (typeof botTokenOrOptions.maxAgeSec === 'number') {
+      maxAge = botTokenOrOptions.maxAgeSec;
+    } else if (typeof botTokenOrOptions.maxAgeSeconds === 'number') {
+      maxAge = botTokenOrOptions.maxAgeSeconds;
+    }
+    if (typeof botTokenOrOptions.nowSec === 'number') {
+      nowSec = botTokenOrOptions.nowSec;
+    } else if (typeof botTokenOrOptions.nowMs === 'number') {
+      nowSec = Math.floor(botTokenOrOptions.nowMs / 1000);
+    }
+  } else {
+    botToken = botTokenOrOptions ?? '';
+  }
+
   if (!initData || typeof initData !== 'string' || !initData.trim()) {
     return { ok: false, valid: false, code: 'MISSING_INIT_DATA', reason: 'missing_init_data' };
   }
@@ -130,11 +150,8 @@ export async function verifyTelegramInitData(initData, botToken, maxAgeSec = 864
   }
   const authDate = Number(rawAuthDate);
 
-  if (maxAgeSec > 0) {
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (nowSec - authDate > maxAgeSec) {
-      return { ok: false, valid: false, code: 'EXPIRED_AUTH_DATE', reason: 'expired' };
-    }
+  if (maxAge > 0 && nowSec - authDate > maxAge) {
+    return { ok: false, valid: false, code: 'EXPIRED_AUTH_DATE', reason: 'expired' };
   }
 
   let user = null;
