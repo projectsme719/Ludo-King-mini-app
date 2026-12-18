@@ -110,9 +110,9 @@ export function extractInitDataFromRequest(reqOrHeaders = {}) {
   return null;
 }
 
-export async function verifyTelegramInitData(initData, botTokenOrOptions, maxAgeSec = 86400) {
+export async function verifyTelegramInitData(initData, botTokenOrOptions, maxAgeSecOrOptions = 86400) {
   let botToken = '';
-  let maxAge = maxAgeSec;
+  let maxAge = 86400;
   let nowSec = Math.floor(Date.now() / 1000);
 
   if (botTokenOrOptions && typeof botTokenOrOptions === 'object') {
@@ -131,6 +131,23 @@ export async function verifyTelegramInitData(initData, botTokenOrOptions, maxAge
     }
   } else {
     botToken = botTokenOrOptions ?? '';
+  }
+
+  if (maxAgeSecOrOptions && typeof maxAgeSecOrOptions === 'object') {
+    if (typeof maxAgeSecOrOptions.maxAgeSeconds === 'number') {
+      maxAge = maxAgeSecOrOptions.maxAgeSeconds;
+    } else if (typeof maxAgeSecOrOptions.maxAgeSec === 'number') {
+      maxAge = maxAgeSecOrOptions.maxAgeSec;
+    }
+    if (typeof maxAgeSecOrOptions.nowSeconds === 'number') {
+      nowSec = maxAgeSecOrOptions.nowSeconds;
+    } else if (typeof maxAgeSecOrOptions.nowSec === 'number') {
+      nowSec = maxAgeSecOrOptions.nowSec;
+    } else if (typeof maxAgeSecOrOptions.nowMs === 'number') {
+      nowSec = Math.floor(maxAgeSecOrOptions.nowMs / 1000);
+    }
+  } else if (typeof maxAgeSecOrOptions === 'number') {
+    maxAge = maxAgeSecOrOptions;
   }
 
   if (!initData || typeof initData !== 'string' || !initData.trim()) {
