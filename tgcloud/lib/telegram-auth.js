@@ -64,6 +64,52 @@ export function parseInitData(initData) {
   return parsed;
 }
 
+export function extractInitDataFromRequest(reqOrHeaders = {}) {
+  if (!reqOrHeaders || typeof reqOrHeaders !== 'object') return '';
+
+  const headers =
+    reqOrHeaders.headers && typeof reqOrHeaders.headers === 'object'
+      ? reqOrHeaders.headers
+      : reqOrHeaders;
+
+  const getHeader = (name) => {
+    if (typeof headers.get === 'function') {
+      return headers.get(name) || headers.get(name.toLowerCase()) || '';
+    }
+    const target = name.toLowerCase();
+    for (const [k, v] of Object.entries(headers)) {
+      if (k.toLowerCase() === target && typeof v === 'string') {
+        return v;
+      }
+    }
+    return '';
+  };
+
+  const direct =
+    getHeader('x-telegram-init-data') ||
+    getHeader('x-init-data') ||
+    (typeof reqOrHeaders.initData === 'string' ? reqOrHeaders.initData : '');
+  if (direct) return direct.trim();
+
+  const authHeader = getHeader('authorization');
+  if (authHeader) {
+    const match = authHeader.match(/^(?:tma|initdata|bearer)\s+(.+)$/i);
+    if (match) return match[1].trim();
+  }
+
+  if (typeof reqOrHeaders.url === 'string') {
+    try {
+      const url = new URL(reqOrHeaders.url, 'http://localhost');
+      const fromQuery = url.searchParams.get('initData') || url.searchParams.get('tgWebAppData');
+      if (fromQuery) return fromQuery.trim();
+    } catch {
+      // Ignore malformed URL
+    }
+  }
+
+  return '';
+}
+
 export async function verifyTelegramInitData(initData, botToken, maxAgeSec = 86400) {
   if (!initData || !botToken) {
     return { valid: false, reason: 'missing_input' };
