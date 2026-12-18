@@ -30,13 +30,13 @@ test('applyMove captures opponent token on non-safe cell and grants extra turn',
     consecutiveSixes: 0,
     tokens: {
       red: [{ id: 'red_0', progress: 1 }, { id: 'red_1', progress: 0 }, { id: 'red_2', progress: 0 }, { id: 'red_3', progress: 0 }],
-      yellow: [{ id: 'yellow_0', progress: 16 }, { id: 'yellow_1', progress: 0 }, { id: 'yellow_2', progress: 0 }, { id: 'yellow_3', progress: 0 }],
+      yellow: [{ id: 'yellow_0', progress: 30 }, { id: 'yellow_1', progress: 0 }, { id: 'yellow_2', progress: 0 }, { id: 'yellow_3', progress: 0 }],
     },
   };
 
-  // red_0 at rel 1 -> global 0 (safe); move +2 to rel 3 -> global 2 (not safe)
-  // yellow_0 at rel 16 -> global (26 + 15) % 52 = 41; instead place yellow_0 at rel 30 -> global (26 + 29) % 52 = 3
-  state.tokens.yellow[0].progress = 30;
+  // red_0 moves 1 + 2 = 3 -> global (0 + 3 - 1) % 52 = 2 (non-safe)
+  // yellow_0 at rel 30 -> global (26 + 30 - 1) % 52 = 55 % 52 = 3 (wait: rel 29 -> global 2)
+  state.tokens.yellow[0].progress = 29;
 
   const res = applyMove(state, 'red', 'red_0', 2);
   assert.equal(res.ok, true);
