@@ -29,7 +29,7 @@ jobs:
 
   deploy:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TGCLOUD_TOKEN != ''
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -46,5 +46,9 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           MINI_APP_URL: ${{ secrets.MINI_APP_URL }}
         run: |
+          if [ -z "$TGCLOUD_TOKEN" ]; then
+            echo "TGCLOUD_TOKEN secret is not set; skipping deploy."
+            exit 0
+          fi
           npx --yes tgcloud@latest push --token "$TGCLOUD_TOKEN"
           npx --yes tgcloud@latest migrate --token "$TGCLOUD_TOKEN"
