@@ -1,0 +1,11 @@
+{
+  "name": "ludo-king-mini-app",
+  "runtime": "telegram-serverless",
+  "schedules": [
+    {
+      "name": "turn-watchdog",
+      "cron": "*/1 * * * *",
+      "task": "turn-timeout"
+    }
+  ]
+}
