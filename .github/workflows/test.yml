@@ -26,31 +26,3 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           MINI_APP_URL: ${{ vars.MINI_APP_URL }}
         run: npm test
-
-  deploy:
-    needs: test
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Diagnose tgcloud CLI
-        env:
-          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          MINI_APP_URL: ${{ vars.MINI_APP_URL }}
-        run: |
-          if [ -z "$TGCLOUD_TOKEN" ]; then
-            echo "TGCLOUD_TOKEN secret is not set; skipping."
-            exit 0
-          fi
-          npx --yes tgcloud@latest --help || true
-          npx --yes tgcloud@latest deploy --help || true
-          npx --yes tgcloud@latest sync --help || true
-          npx --yes tgcloud@latest upload --help || true
