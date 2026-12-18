@@ -20,7 +20,31 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
-      - name: Run unit tests
+      - name: Run unit and integration tests
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MINI_APP_URL: ${{ secrets.MINI_APP_URL }}
         run: npm test
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.TGCLOUD_TOKEN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Deploy to Telegram Serverless (tgcloud)
+        env:
+          TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MINI_APP_URL: ${{ secrets.MINI_APP_URL }}
+        run: |
+          npx --yes tgcloud@latest push --token "$TGCLOUD_TOKEN"
+          npx --yes tgcloud@latest migrate --token "$TGCLOUD_TOKEN"
