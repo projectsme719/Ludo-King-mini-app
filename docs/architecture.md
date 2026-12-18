@@ -15,9 +15,12 @@
 
 ## ۳. معماری بک‌اند روی Telegram Serverless
 - **احراز هویت Mini App (`tgcloud/lib/telegram-auth.js`):** اعتبارسنجی امضای `initData` با HMAC-SHA256 طبق استاندارد `WebAppData`، بررسی انقضای `auth_date` و مقایسه زمان‌ثابت (`timingSafeEqual`).
+- **اقتصاد درون‌بازی و تسویه (`tgcloud/lib/economy.js`):**
+  - کسر حق‌ورودی (`ENTRY_FEE`) با بررسی موجودی و کلید یکتای `idempotency_key` در `coin_ledger`.
+  - تسویه جایزه (`MATCH_WIN`) به صورت idempotent، ثبت `payout` در `match_players` و به‌روزرسانی `wins`، `losses`، `xp` و `level` در `users` هنگام پایان مسابقه (چه در `endpoints/game.js` و چه در `tasks/turn-timeout.js`).
 - **Bot Handlers (`tgcloud/handlers/`):** راه‌اندازی Mini App و پاسخ به Callbackها.
 - **Mini App Endpoints (`tgcloud/endpoints/game.js`):** Matchmaking، پرتاب تاس با `crypto.randomInt`، حرکت مهره و Reconnect Sync همراه با بررسی مالکیت رنگ (`FORBIDDEN_COLOR`).
 - **ذخیره‌سازی دولایه (`tgcloud/db/schema.sql`):**
   - `kv` برای وضعیت داغِ اتاق‌های فعال و `eventLog` کوتاه‌مدت.
   - `db` (SQLite) برای جداول `users`، `matches`، `match_players`، `match_events` و `coin_ledger` (بدون اتکا به `FOREIGN KEY` در مایگریشن‌ها).
-- **زمان‌بندی و واچ‌داگ:** ترکیب `schedules` در `tgcloud.jsonc` با `tasks/turn-timeout.js` برای آزادسازی نوبت‌های قفل‌شده.
+- **زمان‌بندی و واچ‌داگ:** ترکیب `schedules` در `tgcloud.jsonc` با `tasks/turn-timeout.js` برای آزادسازی نوبت‌های قفل‌شده و تسویه خودکار در صورت Forfeit یا برد بات.

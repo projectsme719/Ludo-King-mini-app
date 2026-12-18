@@ -1,6 +1,7 @@
 import { createInitialTokens, rollServerDice, applyMove, getLegalMoves } from '../lib/ludo-engine.js';
 import { createPlayerSession, onPlayerReconnect } from '../lib/reconnection.js';
 import { verifyTelegramInitData, extractInitDataFromRequest } from '../lib/telegram-auth.js';
+import { chargeEntryFee, settleMatch } from '../lib/economy.js';
 
 function json(status, body) {
   return new Response(JSON.stringify(body), {
@@ -73,10 +74,25 @@ export async function handleMatchmaking(ctx, req) {
 
   const now = Date.now();
   const matchId = `match_${userId}_${now}`;
+
+  if (ctx.db && entryFee > 0) {
+    const feeRes = await chargeEntryFee(ctx.db, {
+      telegramId: userId,
+      matchId,
+      entryFee,
+    });
+    if (!feeRes.ok) {
+      return json(402, { error: feeRes.error });
+    }
+  }
+
+  const prizePool = entryFee * 2;
   const state = {
     matchId,
     mode,
     entryFee,
+    prizePool,
+    status: 'ACTIVE',
     seq: 1,
     turn: { color: 'red', phase: 'ROLL', deadline: now + 20000, dice: null },
     consecutiveSixes: 0,
@@ -94,7 +110,7 @@ export async function handleMatchmaking(ctx, req) {
     await ctx.db.execute(
       `INSERT INTO matches (match_id, mode, status, entry_fee, prize_pool, seq, state_json, started_at, created_at, updated_at)
        VALUES (?, ?, 'ACTIVE', ?, ?, 1, ?, ?, ?, ?)`,
-      [matchId, mode, entryFee, entryFee * 2, JSON.stringify(state), now, now, now]
+      [matchId, mode, entryFee, prizePool, JSON.stringify(state), now, now, now]
     );
     await ctx.db.execute(
       `INSERT INTO match_players (match_id, telegram_id, color, is_bot, status, joined_at, updated_at)
@@ -116,6 +132,9 @@ export async function handleRoll(ctx, req) {
   if (!raw) return json(404, { error: 'MATCH_NOT_FOUND' });
 
   const state = JSON.parse(raw);
+  if (state.status === 'FINISHED') {
+    return json(409, { error: 'MATCH_ALREADY_FINISHED' });
+  }
   const playerSession = state.players?.[color];
   if (!playerSession || String(playerSession.userId) !== String(auth.user.id)) {
     return json(403, { error: 'FORBIDDEN_COLOR' });
@@ -162,6 +181,9 @@ export async function handleMove(ctx, req) {
   if (!raw) return json(404, { error: 'MATCH_NOT_FOUND' });
 
   const state = JSON.parse(raw);
+  if (state.status === 'FINISHED') {
+    return json(409, { error: 'MATCH_ALREADY_FINISHED' });
+  }
   const playerSession = state.players?.[color];
   if (!playerSession || String(playerSession.userId) !== String(auth.user.id)) {
     return json(403, { error: 'FORBIDDEN_COLOR' });
@@ -182,6 +204,9 @@ export async function handleMove(ctx, req) {
   if (result.finishedAll) {
     state.status = 'FINISHED';
     winnerId = auth.user.id;
+    state.winnerId = winnerId;
+    state.eventLog.push({ seq: state.seq + 1, type: 'MATCH_FINISHED', winnerId, prizePool: state.prizePool || 0 });
+    state.seq += 1;
   } else if (!result.grantsExtraTurn) {
     const order = Object.keys(state.tokens);
     const nextIdx = (order.indexOf(color) + 1) % order.length;
@@ -195,6 +220,7 @@ export async function handleMove(ctx, req) {
 
   await ctx.kv.put(`match:${matchId}`, JSON.stringify(state));
 
+  let settlement = null;
   if (ctx.db) {
     await ctx.db.execute(
       `INSERT INTO match_events (match_id, seq, event_type, actor_color, payload_json, created_at)
@@ -208,9 +234,18 @@ export async function handleMove(ctx, req) {
        WHERE match_id = ?`,
       [state.seq, JSON.stringify(state), winnerId ? 'FINISHED' : 'ACTIVE', winnerId, winnerId, now, now, matchId]
     );
+
+    if (winnerId) {
+      settlement = await settleMatch(ctx.db, {
+        matchId,
+        winnerId,
+        playersByColor: state.players,
+        prizePool: state.prizePool ?? (state.entryFee || 0) * 2,
+      });
+    }
   }
 
-  return json(200, { seq: state.seq, result, turn: state.turn, winnerId });
+  return json(200, { seq: state.seq, result, turn: state.turn, winnerId, settlement });
 }
 
 export async function handleReconnect(ctx, req) {
