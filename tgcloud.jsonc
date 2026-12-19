@@ -3,7 +3,8 @@
   "tables": {},
   "schedules": {
     "turn_timeout": {
-      "cron": "* * * * *"
+      "cron": "* * * * *",
+      "task": "turn_timeout"
     }
   }
 }
