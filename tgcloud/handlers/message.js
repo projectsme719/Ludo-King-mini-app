@@ -20,3 +20,5 @@ export async function onMessage(ctx) {
     );
   }
 }
+
+export default onMessage;

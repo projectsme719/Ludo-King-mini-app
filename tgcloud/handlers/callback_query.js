@@ -16,3 +16,5 @@ export async function onCallbackQuery(ctx) {
     text: 'درخواست شما دریافت شد.',
   });
 }
+
+export default onCallbackQuery;
