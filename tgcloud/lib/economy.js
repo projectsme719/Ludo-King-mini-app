@@ -1,11 +1,16 @@
-import crypto from 'node:crypto';
-
 function isNumericTelegramId(value) {
   return typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value));
 }
 
 function computeLevelFromXp(xp) {
   return Math.max(1, Math.floor(Math.sqrt(Math.max(0, xp) / 100)) + 1);
+}
+
+function generateLedgerId() {
+  if (globalThis.crypto?.randomUUID) {
+    return `ldg_${globalThis.crypto.randomUUID()}`;
+  }
+  return `ldg_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 /**
@@ -18,7 +23,7 @@ export async function applyLedgerEntry(db, { telegramId, matchId = null, deltaCo
   }
   const uid = Number(telegramId);
   const now = Date.now();
-  const ledgerId = `ldg_${crypto.randomUUID()}`;
+  const ledgerId = generateLedgerId();
 
   // Guard against overdraft when deducting coins
   if (deltaCoins < 0) {

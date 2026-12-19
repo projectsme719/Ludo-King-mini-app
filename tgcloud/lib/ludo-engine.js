@@ -1,5 +1,3 @@
-import crypto from 'node:crypto';
-
 export const COLORS = ['red', 'green', 'yellow', 'blue'];
 export const MAIN_TRACK_LENGTH = 52;
 export const HOME_STRETCH_LENGTH = 5;
@@ -17,7 +15,17 @@ export const COLOR_START_OFFSET = {
 export const SAFE_TRACK_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 
 export function rollServerDice() {
-  return crypto.randomInt(1, 7);
+  if (globalThis.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    const maxUnbiased = Math.floor(0x100000000 / 6) * 6;
+    let value = 0;
+    do {
+      globalThis.crypto.getRandomValues(arr);
+      value = arr[0];
+    } while (value >= maxUnbiased);
+    return (value % 6) + 1;
+  }
+  return Math.floor(Math.random() * 6) + 1;
 }
 
 export function toGlobalTrackIndex(color, relPos) {
