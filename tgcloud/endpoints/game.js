@@ -252,3 +252,22 @@ export async function handleReconnect(ctx, req) {
 
   return json(200, syncPayload);
 }
+
+function resolveRoute(ctx, req) {
+  if (ctx?.route) return ctx.route;
+  try {
+    const url = new URL(req.url);
+    return url.pathname.replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+export default async function handler(ctx, req) {
+  const route = resolveRoute(ctx, req);
+  if (route.endsWith('/matchmaking')) return handleMatchmaking(ctx, req);
+  if (route.endsWith('/roll')) return handleRoll(ctx, req);
+  if (route.endsWith('/move')) return handleMove(ctx, req);
+  if (route.endsWith('/reconnect')) return handleReconnect(ctx, req);
+  return json(404, { error: 'NOT_FOUND', route });
+}
