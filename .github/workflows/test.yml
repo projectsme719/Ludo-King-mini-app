@@ -57,7 +57,7 @@ jobs:
             echo "TGCLOUD_TOKEN secret is not set; skipping deploy."
             exit 0
           fi
-          npx --yes @tgcloud/cli --no-pager push
+          npx --yes @tgcloud/cli --no-pager push --force
           npx --yes @tgcloud/cli --no-pager migrate --yes
           npx --yes @tgcloud/cli --no-pager webhook
           npx --yes @tgcloud/cli --no-pager tasks
