@@ -40,9 +40,12 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Check for Node crypto imports in tgcloud
+      - name: Check for disallowed imports in tgcloud
         run: |
-          grep -rnE "node:crypto|from ['\"]crypto['\"]|require\(['\"]crypto['\"]\)" tgcloud/ || true
+          if grep -rnE "node:crypto|from ['\"]crypto['\"]|require\(['\"]crypto['\"]\)|['\"]lib/db['\"]" tgcloud/; then
+            echo "Found disallowed Node/module imports in tgcloud/"
+            exit 1
+          fi
 
       - name: Deploy to Telegram Serverless (@tgcloud/cli)
         env:
