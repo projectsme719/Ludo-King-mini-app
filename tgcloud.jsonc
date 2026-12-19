@@ -1,5 +1,18 @@
 {
   // Telegram Serverless configuration
-  "tables": {},
-  "schedules": {}
+  "app": {
+    "name": "ludo-king-mini-app"
+  },
+  "static": {
+    "dir": "public"
+  },
+  "tables": {
+    "schema": "tgcloud/db/schema.sql"
+  },
+  "schedules": {
+    "turn_timeout": {
+      "task": "tasks/turn_timeout",
+      "every": "1m"
+    }
+  }
 }
