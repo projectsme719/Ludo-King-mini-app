@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ludo King Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0f172a);
+      --card: var(--tg-theme-secondary-bg-color, #1e293b);
+      --text: var(--tg-theme-text-color, #f8fafc);
+      --hint: var(--tg-theme-hint-color, #94a3b8);
+      --accent: var(--tg-theme-button-color, #2563eb);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      --red: #ef4444;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --blue: #3b82f6;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 100dvh;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card);
+      padding: 12px 14px;
+      border-radius: 14px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .pill {
+      font-size: 12px;
+      color: var(--hint);
+      background: rgba(148, 163, 184, 0.14);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .modes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--card);
+      color: var(--text);
+    }
+
+    button.active, button.primary {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .board-wrap {
+      background: var(--card);
+      padding: 12px;
+      border-radius: 18px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .board {
+      width: min(92vw, 360px);
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      grid-template-rows: repeat(6, 1fr);
+      gap: 4px;
+      background: #0b1120;
+      padding: 6px;
+      border-radius: 14px;
+    }
+
+    .yard {
+      grid-column: span 3;
+      grid-row: span 3;
+      border-radius: 12px;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      align-items: center;
+      justify-items: center;
+    }
+
+    .yard.red { background: rgba(239, 68, 68, 0.22); border: 2px solid var(--red); }
+    .yard.green { background: rgba(34, 197, 94, 0.22); border: 2px solid var(--green); }
+    .yard.yellow { background: rgba(234, 179, 8, 0.22); border: 2px solid var(--yellow); }
+    .yard.blue { background: rgba(59, 130, 246, 0.22); border: 2px solid var(--blue); }
+
+    .token {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .token.red { background: var(--red); }
+    .token.green { background: var(--green); }
+    .token.yellow { background: var(--yellow); }
+    .token.blue { background: var(--blue); }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: var(--card);
+      padding: 12px 14px;
+      border-radius: 14px;
+    }
+
+    .dice {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--bg);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      font-weight: 700;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .status {
+      flex: 1;
+      font-size: 13px;
+      color: var(--hint);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🎲 Ludo King</h1>
+    <span class="pill" id="user-pill">مهمان</span>
+  </div>
+
+  <div class="modes">
+    <button data-mode="2p" class="active">۲ نفره</button>
+    <button data-mode="4p">۴ نفره</button>
+    <button data-mode="private">خصوصی</button>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" aria-label="تخته بازی لودو">
+      <div class="yard red">
+        <span class="token red"></span><span class="token red"></span>
+        <span class="token red"></span><span class="token red"></span>
+      </div>
+      <div class="yard green">
+        <span class="token green"></span><span class="token green"></span>
+        <span class="token green"></span><span class="token green"></span>
+      </div>
+      <div class="yard blue">
+        <span class="token blue"></span><span class="token blue"></span>
+        <span class="token blue"></span><span class="token blue"></span>
+      </div>
+      <div class="yard yellow">
+        <span class="token yellow"></span><span class="token yellow"></span>
+        <span class="token yellow"></span><span class="token yellow"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="dice" id="dice">-</div>
+    <div class="status" id="status">آماده برای شروع. حالت بازی را انتخاب کنید یا تاس بیندازید.</div>
+    <button class="primary" id="roll-btn">پرتاب تاس</button>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      const user = tg.initDataUnsafe?.user;
+      if (user) {
+        document.getElementById('user-pill').textContent = user.first_name || user.username || `ID ${user.id}`;
+      }
+    }
+
+    let selectedMode = '2p';
+    const statusEl = document.getElementById('status');
+    const diceEl = document.getElementById('dice');
+    const rollBtn = document.getElementById('roll-btn');
+
+    document.querySelectorAll('.modes button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.modes button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedMode = btn.dataset.mode;
+        statusEl.textContent = `حالت انتخاب‌شده: ${selectedMode}`;
+      });
+    });
+
+    async function callGameApi(action) {
+      const initData = tg?.initData || '';
+      const res = await fetch('/api/game', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(initData ? { 'X-Telegram-Init-Data': initData } : {}),
+        },
+        body: JSON.stringify({ action, mode: selectedMode }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    rollBtn.addEventListener('click', async () => {
+      rollBtn.disabled = true;
+      const fallbackDice = Math.floor(Math.random() * 6) + 1;
+      try {
+        const data = await callGameApi('roll');
+        const value = data?.dice ?? fallbackDice;
+        diceEl.textContent = String(value);
+        statusEl.textContent = data?.message || `تاس ${value} در حالت ${selectedMode} ثبت شد.`;
+      } catch {
+        diceEl.textContent = String(fallbackDice);
+        statusEl.textContent = `حالت آفلاین/پیش‌نمایش: تاس ${fallbackDice} (حالت ${selectedMode}).`;
+      } finally {
+        rollBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
