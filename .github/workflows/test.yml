@@ -40,6 +40,10 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Check for Node crypto imports in tgcloud
+        run: |
+          grep -rnE "node:crypto|from ['\"]crypto['\"]|require\(['\"]crypto['\"]\)" tgcloud/ || true
+
       - name: Deploy to Telegram Serverless (@tgcloud/cli)
         env:
           TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
